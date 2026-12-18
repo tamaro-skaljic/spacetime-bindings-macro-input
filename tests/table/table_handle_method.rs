@@ -1,7 +1,7 @@
 //! The method that SpacetimeDB generates for an index on the table handle, the type behind
 //! `ctx.db.thing()`: a unique index's takes its column's name, whatever its `accessor`.
 
-use crate::support::{given_the_struct, thing};
+use crate::support::{given_the_index, given_the_struct, thing};
 use proc_macro2::Span;
 use quote::quote;
 use spacetime_bindings_macro_input::table::{IndexArg, IndexType};
@@ -101,14 +101,13 @@ fn a_paired_unique_index_keeps_its_canonical_name_and_takes_the_column_s_name() 
 fn a_unique_index_over_several_columns_that_a_caller_sets_takes_its_accessor() {
     let ident = |name| Ident::new(name, Span::call_site());
 
-    let index = IndexArg {
+    given_the_index(&IndexArg {
         accessor: ident("by_a_b"),
         canonical_name: None,
         is_unique: true,
         kind: IndexType::BTree {
             columns: vec![ident("a"), ident("b")],
         },
-    };
-
-    assert_eq!(index.table_handle_method().to_string(), "by_a_b");
+    })
+    .should_have_the_table_handle_method("by_a_b");
 }

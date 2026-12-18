@@ -35,6 +35,11 @@ pub fn given_the_struct(item: TokenStream) -> GivenStruct {
     }
 }
 
+/// Starts a sentence with an index as a caller builds it, for a state that no parse gives.
+pub fn given_the_index(index: &IndexArg) -> ItsIndex<'_> {
+    ItsIndex { index }
+}
+
 /// The struct that a table gets declared on, which lives as long as the test, since what this
 /// crate reports borrows from it.
 pub struct GivenStruct {
@@ -229,7 +234,7 @@ impl ItsColumn<'_> {
     }
 }
 
-/// One index of a parsed table, found by its accessor.
+/// One index of a parsed table, found by its accessor, or one that a test builds.
 pub struct ItsIndex<'a> {
     index: &'a IndexArg,
 }
