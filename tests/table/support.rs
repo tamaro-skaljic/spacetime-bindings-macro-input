@@ -126,4 +126,10 @@ impl ItsIndex<'_> {
 
         self
     }
+
+    pub fn should_have_the_table_handle_method(&self, method: &str) -> &Self {
+        assert_eq!(self.index.table_handle_method().to_string(), method);
+
+        self
+    }
 }

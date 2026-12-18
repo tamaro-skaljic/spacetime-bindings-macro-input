@@ -3,4 +3,5 @@
 
 mod canonical_name;
 mod support;
+mod table_handle_method;
 mod unknown_argument;

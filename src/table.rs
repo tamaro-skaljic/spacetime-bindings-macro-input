@@ -66,6 +66,33 @@ impl IndexArg {
             kind,
         }
     }
+
+    /// The method of the table handle that SpacetimeDB generates for this index: the column's
+    /// name for a unique index on one column, such as `name` for
+    /// `index(accessor = by_name, btree(columns = [name]))` with `#[unique] name`, and the
+    /// `accessor` otherwise. The `accessor` still names the index's marker type.
+    ///
+    /// Holds once [`ColumnArgs::parse`] has paired the indices with `#[unique]` and
+    /// `#[primary_key]`, as [`IndexArg::is_unique`] does.
+    pub fn table_handle_method(&self) -> &Ident {
+        match (self.is_unique, self.single_column()) {
+            (true, Some(column)) => column,
+            _ => &self.accessor,
+        }
+    }
+
+    /// The index's column, where it has only one.
+    fn single_column(&self) -> Option<&Ident> {
+        match &self.kind {
+            IndexType::BTree { columns } | IndexType::Hash { columns } => {
+                match columns.as_slice() {
+                    [column] => Some(column),
+                    _ => None,
+                }
+            }
+            IndexType::Direct { column } => Some(column),
+        }
+    }
 }
 
 pub enum IndexType {
