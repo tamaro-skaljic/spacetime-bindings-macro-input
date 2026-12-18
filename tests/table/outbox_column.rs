@@ -184,3 +184,29 @@ fn a_column_with_two_params_is_refused() {
     .when_declared_as_table(quote!(accessor = ping, outbox(receiver::receive_ping)))
     .it_should_be_refused_with("duplicate attribute");
 }
+
+#[test]
+fn target_stays_allowed_on_a_table_without_an_outbox() {
+    given_the_struct(quote!(
+        pub struct Ping {
+            #[target]
+            receiver: receiver::Identity,
+        }
+    ))
+    .when_declared_as_table(quote!(accessor = ping))
+    .it_should_be_no_outbox()
+    .it_should_have_the_target_column("receiver");
+}
+
+#[test]
+fn param_stays_allowed_on_a_table_without_an_outbox() {
+    given_the_struct(quote!(
+        pub struct Ping {
+            #[param(name = message)]
+            text: String,
+        }
+    ))
+    .when_declared_as_table(quote!(accessor = ping))
+    .its_column("text")
+    .should_have_the_param_name("message");
+}
