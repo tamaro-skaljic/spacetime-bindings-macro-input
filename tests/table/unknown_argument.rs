@@ -5,6 +5,16 @@ use crate::support::{given_the_struct, thing};
 use quote::quote;
 
 #[test]
+fn an_unknown_table_argument_is_refused_with_the_known_ones() {
+    given_the_struct(thing())
+        .when_declared_as_table(quote!(accessor = thing, unique))
+        .it_should_be_refused_with(
+            "expected one of: `public`, `private`, `accessor`, `name`, `index`, `scheduled`, \
+             `outbox`, `event`, `cache_policy`",
+        );
+}
+
+#[test]
 fn an_unknown_index_argument_is_refused_with_the_known_ones() {
     given_the_struct(thing())
         .when_declared_as_table(quote!(

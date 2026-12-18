@@ -18,6 +18,9 @@ pub struct TableArgs {
 
     pub scheduled: Option<ScheduledArg>,
 
+    /// The reducer that receives the table's rows, from `outbox(receiver::reducer)`.
+    pub outbox: Option<OutboxArg>,
+
     pub accessor: Ident,
 
     /// The table's canonical name, from `name = "..."`, which SpacetimeDB stores where the
@@ -75,6 +78,16 @@ pub struct ScheduledArg {
     pub span: Span,
     pub reducer_or_procedure: Path,
     pub at: Option<Ident>,
+}
+
+/// An outbox, from `outbox(receiver::reducer)`: a table whose rows SpacetimeDB sends as calls of
+/// a reducer of another module, through the bindings that the CLI generates for that module.
+pub struct OutboxArg {
+    /// The span of `outbox`.
+    pub span: Span,
+
+    /// The reducer that receives the rows, such as `receiver::reducer`.
+    pub receiver_reducer: Path,
 }
 
 pub struct IndexArg {
@@ -144,6 +157,8 @@ impl TableArgs {
 
         let mut scheduled = None;
 
+        let mut outbox = None;
+
         let mut accessor = None;
 
         let mut canonical_name: Option<LitStr> = None;
@@ -165,6 +180,13 @@ impl TableArgs {
                     check_duplicate_msg(&access, &meta, "already specified access level")?;
 
                     access = Some(TableAccess::Private(meta.path.span()));
+                }
+                sym::accessor => {
+                    check_duplicate(&accessor, &meta)?;
+
+                    let value = meta.value()?;
+
+                    accessor = Some(value.parse()?);
                 }
                 sym::name => {
                     check_duplicate(&canonical_name, &meta)?;
@@ -192,18 +214,16 @@ impl TableArgs {
 
                     canonical_name = Some(value.parse()?);
                 }
-                sym::accessor => {
-                    check_duplicate(&accessor, &meta)?;
-
-                    let value = meta.value()?;
-
-                    accessor = Some(value.parse()?);
-                }
                 sym::index => indices.push(IndexArg::parse_meta(meta)?),
                 sym::scheduled => {
                     check_duplicate(&scheduled, &meta)?;
 
                     scheduled = Some(ScheduledArg::parse_meta(meta)?);
+                }
+                sym::outbox => {
+                    check_duplicate(&outbox, &meta)?;
+
+                    outbox = Some(OutboxArg::parse_meta(meta)?);
                 }
                 sym::event => {
                     check_duplicate(&event, &meta)?;
@@ -255,6 +275,7 @@ impl TableArgs {
         Ok(TableArgs {
             access,
             scheduled,
+            outbox,
             accessor,
             canonical_name,
             indices,
@@ -299,6 +320,35 @@ impl ScheduledArg {
             span,
             reducer_or_procedure,
             at,
+        })
+    }
+}
+
+impl OutboxArg {
+    fn parse_meta(meta: ParseNestedMeta) -> syn::Result<Self> {
+        let span = meta.path.span();
+
+        let mut receiver_reducer = None;
+
+        meta.parse_nested_meta(|meta| {
+            check_duplicate_msg(
+                &receiver_reducer,
+                &meta,
+                "can only specify one outbox receiver reducer",
+            )?;
+
+            receiver_reducer = Some(meta.path);
+
+            Ok(())
+        })?;
+
+        let receiver_reducer = receiver_reducer.ok_or_else(|| {
+            meta.error("must specify outbox receiver reducer: outbox(receiver::reducer)")
+        })?;
+
+        Ok(Self {
+            span,
+            receiver_reducer,
         })
     }
 }

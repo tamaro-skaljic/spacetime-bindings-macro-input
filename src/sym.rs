@@ -30,6 +30,7 @@ symbol!(hash);
 symbol!(index);
 symbol!(name);
 symbol!(no_requirement);
+symbol!(outbox);
 symbol!(primary_key);
 symbol!(private);
 symbol!(public);

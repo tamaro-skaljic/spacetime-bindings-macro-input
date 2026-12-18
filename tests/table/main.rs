@@ -3,6 +3,7 @@
 
 mod cache_policy;
 mod canonical_name;
+mod outbox;
 mod support;
 mod table_handle_method;
 mod unknown_argument;

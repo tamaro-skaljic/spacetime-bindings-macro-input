@@ -3,6 +3,7 @@
 //! `given_the_struct(thing()).when_declared_as_table(quote!(...)).it_should_be_refused_with(...)`.
 
 use proc_macro2::TokenStream;
+use quote::ToTokens;
 use spacetime_bindings_macro_input::table::{ColumnArgs, IndexArg, TableArgs, TableCachePolicy};
 
 /// The struct that most examples declare their table on: a primary key, a unique column, and two
@@ -106,6 +107,28 @@ impl Declaration {
 
     pub fn it_should_have_no_cache_policy(self) -> Self {
         assert_eq!(self.cache_policy(), None);
+
+        self
+    }
+
+    /// `receiver_reducer` as its tokens print, such as `receiver :: reducer`.
+    pub fn it_should_be_an_outbox_for(self, receiver_reducer: &str) -> Self {
+        let receiver_reducer_of_the_table = self
+            .table_args()
+            .outbox
+            .as_ref()
+            .map(|outbox| outbox.receiver_reducer.to_token_stream().to_string());
+
+        assert_eq!(
+            receiver_reducer_of_the_table.as_deref(),
+            Some(receiver_reducer)
+        );
+
+        self
+    }
+
+    pub fn it_should_be_no_outbox(self) -> Self {
+        assert!(self.table_args().outbox.is_none());
 
         self
     }
