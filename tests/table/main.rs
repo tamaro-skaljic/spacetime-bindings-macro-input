@@ -3,6 +3,7 @@
 
 mod cache_policy;
 mod canonical_name;
+mod default_value;
 mod outbox;
 mod outbox_column;
 mod support;

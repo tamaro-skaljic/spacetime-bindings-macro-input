@@ -608,6 +608,15 @@ impl<'a> ColumnArgs<'a> {
                 }
             }
 
+            if let Some(default_value) = &default_value
+                && (auto_inc.is_some() || primary_key.is_some() || unique.is_some())
+            {
+                return Err(syn::Error::new(
+                    default_value.span(),
+                    "invalid combination: auto_inc, unique index or primary key cannot have a default value",
+                ));
+            }
+
             let column: Column<'a> = Column {
                 index: col_num,
                 ident: field_ident,
@@ -749,14 +758,23 @@ impl ColumnAttr {
         } else if ident == sym::param {
             Some(ColumnAttr::ParamName(parse_param_attr(attr)?))
         } else if ident == sym::default {
-            Some(ColumnAttr::Default(
-                attr.parse_args::<syn::Expr>()?,
-                ident.span(),
-            ))
+            Some(parse_default_attr(attr, ident)?)
         } else {
             None
         })
     }
+}
+
+/// Parses `#[default(value)]` into its expression.
+fn parse_default_attr(attr: &syn::Attribute, ident: &Ident) -> syn::Result<ColumnAttr> {
+    if let Ok(expr) = attr.parse_args::<syn::Expr>() {
+        return Ok(ColumnAttr::Default(expr, ident.span()));
+    }
+
+    Err(syn::Error::new_spanned(
+        &attr.meta,
+        "expected default value in format `#[default(CONSTANT_VALUE)]`",
+    ))
 }
 
 /// Parses `#[param(name = parameter)]` into the parameter's name.

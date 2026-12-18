@@ -214,6 +214,19 @@ impl ItsColumn<'_> {
 
         self
     }
+
+    /// `default_value` as its tokens print, such as `[1 , 2]`.
+    pub fn should_have_the_default_value(&self, default_value: &str) -> &Self {
+        let default_value_of_the_column = self
+            .column
+            .default_value
+            .as_ref()
+            .map(|default_value| default_value.to_token_stream().to_string());
+
+        assert_eq!(default_value_of_the_column.as_deref(), Some(default_value));
+
+        self
+    }
 }
 
 /// One index of a parsed table, found by its accessor.
