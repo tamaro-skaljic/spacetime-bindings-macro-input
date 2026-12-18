@@ -502,11 +502,20 @@ impl IndexArg {
 
 pub struct ColumnArgs<'a> {
     pub original_struct_name: Ident,
+
     pub fields: Vec<SatsField<'a>>,
+
     pub columns: Vec<Column<'a>>,
+
     pub unique_columns: Vec<Column<'a>>,
+
     pub sequenced_columns: Vec<Column<'a>>,
+
     pub primary_key_column: Option<Column<'a>>,
+
+    /// The column with `#[target]`, which holds the identity of the database that an outbox
+    /// calls. SpacetimeDB refuses an outbox without one only after the columns parsed.
+    pub outbox_target_column: Option<Column<'a>>,
 }
 
 impl<'a> ColumnArgs<'a> {
@@ -533,40 +542,68 @@ impl<'a> ColumnArgs<'a> {
         }
 
         let mut columns: Vec<Column<'a>> = vec![];
+
         let mut unique_columns: Vec<Column<'a>> = vec![];
+
         let mut sequenced_columns: Vec<Column<'a>> = vec![];
+
         let mut primary_key_column: Option<Column<'a>> = None;
+
+        let mut outbox_target_column: Option<Column<'a>> = None;
 
         for (i, field) in fields.iter().enumerate() {
             let col_num = i as u16;
+
             let field_ident = field.ident.unwrap();
 
             let mut unique = None;
+
             let mut auto_inc = None;
+
             let mut primary_key = None;
+
+            let mut target = None;
+
             let mut default_value = None;
+
+            let mut param_name = None;
 
             for attr in field.original_attrs {
                 let Some(attr) = ColumnAttr::parse(attr, field_ident)? else {
                     continue;
                 };
+
                 match attr {
                     ColumnAttr::Unique(span) => {
                         check_duplicate(&unique, span)?;
+
                         unique = Some(span);
                     }
                     ColumnAttr::AutoInc(span) => {
                         check_duplicate(&auto_inc, span)?;
+
                         auto_inc = Some(span);
                     }
                     ColumnAttr::PrimaryKey(span) => {
                         check_duplicate(&primary_key, span)?;
+
                         primary_key = Some(span);
+                    }
+                    ColumnAttr::Target(span) => {
+                        check_duplicate(&target, span)?;
+
+                        target = Some(span);
                     }
                     ColumnAttr::Index(index_arg) => table.indices.push(index_arg),
                     ColumnAttr::Default(expr, span) => {
                         check_duplicate(&default_value, span)?;
+
                         default_value = Some(expr);
+                    }
+                    ColumnAttr::ParamName(name) => {
+                        check_duplicate(&param_name, name.span())?;
+
+                        param_name = Some(name);
                     }
                 }
             }
@@ -576,22 +613,36 @@ impl<'a> ColumnArgs<'a> {
                 ident: field_ident,
                 vis: field.vis,
                 ty: field.ty,
+                param_name: param_name.unwrap_or_else(|| field_ident.clone()),
                 default_value,
             };
 
             if unique.is_some() || primary_key.is_some() {
                 unique_columns.push(column.clone());
             }
+
             if auto_inc.is_some() {
                 sequenced_columns.push(column.clone());
             }
+
             if let Some(span) = primary_key {
                 check_duplicate_msg(
                     &primary_key_column,
                     span,
                     "can only have one primary key per table",
                 )?;
+
                 primary_key_column = Some(column.clone());
+            }
+
+            if let Some(span) = target {
+                check_duplicate_msg(
+                    &outbox_target_column,
+                    span,
+                    "can only have one target column per outbox table",
+                )?;
+
+                outbox_target_column = Some(column.clone());
             }
 
             columns.push(column.clone());
@@ -633,6 +684,7 @@ impl<'a> ColumnArgs<'a> {
                 unique_columns,
                 sequenced_columns,
                 primary_key_column,
+                outbox_target_column,
             },
         ))
     }
@@ -641,18 +693,37 @@ impl<'a> ColumnArgs<'a> {
 #[derive(Clone)]
 pub struct Column<'a> {
     pub index: u16,
+
     pub vis: &'a syn::Visibility,
+
     pub ident: &'a syn::Ident,
+
     pub ty: &'a syn::Type,
+
+    /// The parameter of the receiving reducer that the column fills in an outbox, from
+    /// `#[param(name = ...)]`, or the field's own name without it, as written, raw or not.
+    pub param_name: Ident,
+
     pub default_value: Option<syn::Expr>,
 }
 
 pub enum ColumnAttr {
     Unique(Span),
+
     AutoInc(Span),
+
     PrimaryKey(Span),
+
+    /// `#[target]`, the column with the identity of the database that an outbox calls.
+    Target(Span),
+
     Index(IndexArg),
+
     Default(syn::Expr, Span),
+
+    /// `#[param(name = ...)]`, the parameter of the receiving reducer that the column fills in an
+    /// outbox.
+    ParamName(Ident),
 }
 
 impl ColumnAttr {
@@ -672,6 +743,11 @@ impl ColumnAttr {
         } else if ident == sym::primary_key {
             attr.meta.require_path_only()?;
             Some(ColumnAttr::PrimaryKey(ident.span()))
+        } else if ident == sym::target {
+            attr.meta.require_path_only()?;
+            Some(ColumnAttr::Target(ident.span()))
+        } else if ident == sym::param {
+            Some(ColumnAttr::ParamName(parse_param_attr(attr)?))
         } else if ident == sym::default {
             Some(ColumnAttr::Default(
                 attr.parse_args::<syn::Expr>()?,
@@ -681,4 +757,25 @@ impl ColumnAttr {
             None
         })
     }
+}
+
+/// Parses `#[param(name = parameter)]` into the parameter's name.
+fn parse_param_attr(attr: &syn::Attribute) -> syn::Result<Ident> {
+    let mut name = None;
+
+    attr.parse_nested_meta(|meta| {
+        match_meta!(match meta {
+            sym::name => {
+                check_duplicate(&name, &meta)?;
+
+                name = Some(meta.value()?.parse()?);
+            }
+        });
+
+        Ok(())
+    })?;
+
+    name.ok_or_else(|| {
+        syn::Error::new_spanned(&attr.meta, "expected `#[param(name = parameter_name)]`")
+    })
 }

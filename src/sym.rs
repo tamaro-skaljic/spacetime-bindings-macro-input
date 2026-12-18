@@ -31,6 +31,7 @@ symbol!(index);
 symbol!(name);
 symbol!(no_requirement);
 symbol!(outbox);
+symbol!(param);
 symbol!(primary_key);
 symbol!(private);
 symbol!(public);
@@ -39,6 +40,7 @@ symbol!(required_in_memory);
 symbol!(required_on_disk);
 symbol!(sats);
 symbol!(scheduled);
+symbol!(target);
 symbol!(unique);
 
 impl PartialEq<Symbol> for syn::Ident {

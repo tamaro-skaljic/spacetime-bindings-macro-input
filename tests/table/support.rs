@@ -4,7 +4,9 @@
 
 use proc_macro2::TokenStream;
 use quote::ToTokens;
-use spacetime_bindings_macro_input::table::{ColumnArgs, IndexArg, TableArgs, TableCachePolicy};
+use spacetime_bindings_macro_input::table::{
+    Column, ColumnArgs, IndexArg, TableArgs, TableCachePolicy,
+};
 
 /// The struct that most examples declare their table on: a primary key, a unique column, and two
 /// columns without a constraint.
@@ -133,6 +135,35 @@ impl Declaration {
         self
     }
 
+    pub fn it_should_have_the_target_column(self, column: &str) -> Self {
+        let target_column = self
+            .column_args()
+            .outbox_target_column
+            .as_ref()
+            .map(|target_column| target_column.ident.to_string());
+
+        assert_eq!(target_column.as_deref(), Some(column));
+
+        self
+    }
+
+    pub fn it_should_have_no_target_column(self) -> Self {
+        assert!(self.column_args().outbox_target_column.is_none());
+
+        self
+    }
+
+    pub fn its_column(&self, name: &str) -> ItsColumn<'_> {
+        let column = self
+            .column_args()
+            .columns
+            .iter()
+            .find(|column| *column.ident == name)
+            .unwrap_or_else(|| panic!("expected a column `{name}`"));
+
+        ItsColumn { column }
+    }
+
     pub fn its_index(&self, accessor: &str) -> ItsIndex<'_> {
         let index = self
             .table_args()
@@ -157,10 +188,31 @@ impl Declaration {
     }
 
     fn table_args(&self) -> &TableArgs {
+        &self.parsed_table().0
+    }
+
+    fn column_args(&self) -> &ColumnArgs<'static> {
+        &self.parsed_table().1
+    }
+
+    fn parsed_table(&self) -> &(TableArgs, ColumnArgs<'static>) {
         match &self.parsed {
-            Ok((table_args, _)) => table_args,
+            Ok(parsed_table) => parsed_table,
             Err(error) => panic!("expected the table to parse, but it was refused with {error:?}"),
         }
+    }
+}
+
+/// One column of a parsed table, found by its name.
+pub struct ItsColumn<'a> {
+    column: &'a Column<'static>,
+}
+
+impl ItsColumn<'_> {
+    pub fn should_have_the_param_name(&self, name: &str) -> &Self {
+        assert_eq!(self.column.param_name.to_string(), name);
+
+        self
     }
 }
 
