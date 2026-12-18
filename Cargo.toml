@@ -1,6 +1,6 @@
 [package]
 name = "spacetime-bindings-macro-input"
-version = "2.10.1"
+version = "2.19.0"
 edition = "2024"
 description = "Unofficial Input Crate for the SpacetimeDB Macro Bindings."
 documentation = "https://docs.rs/spacetime-bindings-macro-input"
@@ -10,7 +10,7 @@ publish = true
 include = ["README.md", "/src/**", "LICENSE"]
 keywords = ["spacetime", "macro", "codegen", "boilerplate", "parse"]
 resolver = "3"
-rust-version = "1.93.0"
+rust-version = "1.97"
 
 [dependencies]
 ident_case.workspace = true
@@ -36,7 +36,7 @@ syn =  "3"
 quote =  "1"
 
 # https://crates.io/crates/spacetimedb Easy support for interacting between SpacetimeDB and Rust.
-spacetimedb = "=2.10.1"
+spacetimedb = "2.19.0"
 
 [workspace]
 members = ["example", "example/macros"]
