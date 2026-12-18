@@ -20,11 +20,27 @@ If you want to migrate this crate to a newer version of SpacetimeDB, you can fol
 
 - Have a look into the git diff to see what has changed. Determine whether the changes are relevant and should be migrated to the `src` directory of this crate. If so, migrate the changes to the `src` directory.
 
+- Add a test to [`tests/table`](tests/table) for each change that you migrate, which parses a table as a macro on top of SpacetimeDB does.
+
 - Push your changes to a new branch and create a pull request. A merge of the changes into the main branch of this repository will trigger a new release of this crate.
 
 ## Usage
 
 See the [example project](example/src/lib.rs).
+
+## What this crate doesn't mirror yet
+
+This crate mirrors how SpacetimeDB parses `#[spacetimedb::table]`: its arguments, through [`TableArgs::parse`](src/table.rs), and its columns, through [`ColumnArgs::parse`](src/table.rs). SpacetimeDB's other attributes have no parser here yet:
+
+- `#[spacetimedb::reducer(...)]`, with its lifecycles, such as `allow_file_upload` and `allow_file_delete`, and `on_result(...)`
+- `#[spacetimedb::procedure]` and `#[spacetimedb::view]`
+- `#[spacetimedb::http::handler]` and `#[spacetimedb::http::router]`
+- `#[spacetimedb::migration(...)]`
+- `#[spacetimedb::env]` and `derive(EnvironmentValue)`
+
+Neither do the checks that SpacetimeDB's `#[spacetimedb::table]` makes outside its parsing and its column loop, such as an outbox's need for a `#[target]` column, which SpacetimeDB's own macro reports.
+
+The tables that `spacetimedb::outbox!(...)` declares have no struct that another macro could read.
 
 ## License
 
