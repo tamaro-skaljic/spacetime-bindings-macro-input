@@ -18,7 +18,7 @@ If you want to migrate this crate to a newer version of SpacetimeDB, you can fol
 
 - Move the downloaded `bindings-macro` directory to the `original` directory.
 
-- Have a look into the git diff to see what has changed. Determine whether the changes are relevant and should be migrated to the `src` directory of this crate. If so, migrate the changes to the `src` directory.
+- Have a look into the git diff to see what has changed. Determine whether the changes are relevant and should be migrated to the `src` directory of this crate. If so, migrate the changes to the `src` directory, where [`src/table.rs`](src/table.rs) and the modules in [`src/table`](src/table) hold the parsing of upstream's `table.rs`, a module per term, under upstream's names.
 
 - Add a test to [`tests/table`](tests/table) for each change that you migrate, which parses a table as a macro on top of SpacetimeDB does.
 
@@ -30,7 +30,7 @@ See the [example project](example/src/lib.rs).
 
 ## What this crate doesn't mirror yet
 
-This crate mirrors how SpacetimeDB parses `#[spacetimedb::table]`: its arguments, through [`TableArgs::parse`](src/table.rs), and its columns, through [`ColumnArgs::parse`](src/table.rs). SpacetimeDB's other attributes have no parser here yet:
+This crate mirrors how SpacetimeDB parses `#[spacetimedb::table]`: its arguments, through [`TableArgs::parse`](src/table.rs), and its columns, through [`ColumnArgs::parse`](src/table/column.rs). SpacetimeDB's other attributes have no parser here yet:
 
 - `#[spacetimedb::reducer(...)]`, with its lifecycles, such as `allow_file_upload` and `allow_file_delete`, and `on_result(...)`
 - `#[spacetimedb::procedure]` and `#[spacetimedb::view]`
