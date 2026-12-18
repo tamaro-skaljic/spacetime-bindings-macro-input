@@ -1,10 +1,18 @@
 #[spacetime_bindings_macro_input_example_macros::test]
-#[spacetimedb::table(accessor = entity, public)]
+#[spacetimedb::table(
+    accessor = entity,
+    index(accessor = by_name, btree(columns = [name])),
+    public
+)]
 pub struct Entity {
     /// The unique ID of the Entity.
     #[primary_key]
     #[auto_inc]
     id: u128,
+
+    /// The unique name of the Entity, whose index `by_name` SpacetimeDB reaches through `name()`.
+    #[unique]
+    name: String,
 
     created_at: spacetimedb::Timestamp,
 }
