@@ -37,7 +37,7 @@ syn =  "3"
 quote =  "1"
 
 # https://crates.io/crates/spacetimedb Easy support for interacting between SpacetimeDB and Rust.
-spacetimedb = "2.19.0"
+spacetimedb = "=2.19.0"
 
 [workspace]
 members = ["example", "example/macros"]

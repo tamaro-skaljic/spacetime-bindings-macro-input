@@ -1,7 +1,9 @@
 #[spacetime_bindings_macro_input_example_macros::test]
 #[spacetimedb::table(
     accessor = entity,
-    index(accessor = by_name, btree(columns = [name])),
+    name = "entities",
+    index(accessor = by_name, name = "entities_by_name", btree(columns = [name])),
+    cache_policy = no_requirement,
     public
 )]
 pub struct Entity {

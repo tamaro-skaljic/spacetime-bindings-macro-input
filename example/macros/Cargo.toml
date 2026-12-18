@@ -1,6 +1,6 @@
 [package]
 name = "spacetime-bindings-macro-input-example-macros"
-version = "2.10.1"
+version = "2.19.0"
 edition = "2024"
 publish = false
 
