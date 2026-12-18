@@ -18,7 +18,7 @@ pub struct TableArgs {
 
     pub scheduled: Option<ScheduledArg>,
 
-    /// The reducer that receives the table's rows, from `outbox(receiver::reducer)`.
+    /// From `outbox(receiver::reducer)`, where the table is an [outbox](OutboxArg).
     pub outbox: Option<OutboxArg>,
 
     pub accessor: Ident,
@@ -120,7 +120,8 @@ impl IndexArg {
     /// The method of the table handle that SpacetimeDB generates for this index: the column's
     /// name for a unique index on one column, such as `name` for
     /// `index(accessor = by_name, btree(columns = [name]))` with `#[unique] name`, and the
-    /// `accessor` otherwise. The `accessor` still names the index's marker type.
+    /// `accessor` otherwise. The `accessor` still names the index's marker type and, for an index
+    /// on one column, its field in the query builder's `{Struct}IxCols`.
     ///
     /// Holds once [`ColumnArgs::parse`] has paired the indices with `#[unique]` and
     /// `#[primary_key]`, as [`IndexArg::is_unique`] does.
@@ -710,7 +711,9 @@ pub struct Column<'a> {
     pub ty: &'a syn::Type,
 
     /// The parameter of the receiving reducer that the column fills in an outbox, from
-    /// `#[param(name = ...)]`, or the field's own name without it, as written, raw or not.
+    /// `#[param(name = ...)]`, or the field's own name without it, as written, raw or not:
+    /// [`IdentExt::unraw`](syn::ext::IdentExt::unraw) gives the name by which SpacetimeDB matches
+    /// it with the reducer's parameters, such as `type` for `r#type`.
     pub param_name: Ident,
 
     pub default_value: Option<syn::Expr>,

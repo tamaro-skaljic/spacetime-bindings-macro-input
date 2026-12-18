@@ -1,5 +1,6 @@
 //! An argument that SpacetimeDB doesn't know, whose refusal lists the known ones in upstream's
-//! order, so that its message equals SpacetimeDB's.
+//! order, so that its message equals SpacetimeDB's, but for an index's: SpacetimeDB's list ends
+//! with `name` a second time, for an arm that its first `name` arm leaves unreachable.
 
 use crate::support::{given_the_struct, thing};
 use quote::quote;

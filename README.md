@@ -38,7 +38,7 @@ This crate mirrors how SpacetimeDB parses `#[spacetimedb::table]`: its arguments
 - `#[spacetimedb::migration(...)]`
 - `#[spacetimedb::env]` and `derive(EnvironmentValue)`
 
-Neither do the checks that SpacetimeDB's `#[spacetimedb::table]` makes outside its parsing and its column loop, such as an outbox's need for a `#[target]` column, which SpacetimeDB's own macro reports.
+Nor does this crate mirror the checks that SpacetimeDB's `#[spacetimedb::table]` makes outside its parsing and its column loop, such as an outbox's need for a `#[target]` column, which SpacetimeDB's own macro reports.
 
 The tables that `spacetimedb::outbox!(...)` declares have no struct that another macro could read.
 
