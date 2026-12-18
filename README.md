@@ -4,7 +4,7 @@ This crate can be used if you want to develop your own [rust macros](https://doc
 
 ## Motivation
 
-This crate was originally created as part of a refactoring by a community member ([clockworklabs/SpacetimeDB#2626](https://github.com/clockworklabs/SpacetimeDB/pull/2626)) to simplify the development of his project [SpacetimeDSL](https://github.com/tamaro-skaljic/SpacetimeDSL).
+This crate was originally created as part of a refactoring by me as a community member (in [clockworklabs/SpacetimeDB#2626](https://github.com/clockworklabs/SpacetimeDB/pull/2626)) to simplify the development of [SpacetimeDSL](https://github.com/tamaro-skaljic/SpacetimeDSL), the SpacetimeDB meta-framework for Rust server modules.
 
 However, it was rejected because the macro code had not been sufficiently tested and it was therefore not possible to be sure that the PR would not lead to errors.
 
