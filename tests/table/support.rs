@@ -1,0 +1,129 @@
+//! Sentences that declare a table on a struct, parse it as SpacetimeDSL does, and check what this
+//! crate reports, such as
+//! `given_the_struct(thing()).when_declared_as_table(quote!(...)).it_should_be_refused_with(...)`.
+
+use proc_macro2::TokenStream;
+use spacetime_bindings_macro_input::table::{ColumnArgs, IndexArg, TableArgs};
+
+/// The struct that most examples declare their table on: a primary key, a unique column, and two
+/// columns without a constraint.
+pub fn thing() -> TokenStream {
+    quote::quote!(
+        pub struct Thing {
+            #[primary_key]
+            id: u64,
+
+            #[unique]
+            name: String,
+
+            a: u8,
+
+            b: u8,
+        }
+    )
+}
+
+/// Starts a sentence with the struct that a table gets declared on.
+pub fn given_the_struct(item: TokenStream) -> GivenStruct {
+    let item = syn::parse2(item).expect("the struct of a test should parse");
+
+    GivenStruct {
+        item: Box::leak(Box::new(item)),
+    }
+}
+
+/// The struct that a table gets declared on, which lives as long as the test, since what this
+/// crate reports borrows from it.
+pub struct GivenStruct {
+    item: &'static syn::DeriveInput,
+}
+
+impl GivenStruct {
+    /// Parses `#[spacetimedb::table(args)]` on the struct as SpacetimeDSL does: the table's
+    /// arguments, and then its columns.
+    pub fn when_declared_as_table(self, args: TokenStream) -> Declaration {
+        let parsed = TableArgs::parse(args, self.item)
+            .and_then(|table_args| ColumnArgs::parse(table_args, self.item));
+
+        Declaration { parsed }
+    }
+}
+
+/// A table's declaration, as this crate parsed or refused it.
+pub struct Declaration {
+    parsed: syn::Result<(TableArgs, ColumnArgs<'static>)>,
+}
+
+impl Declaration {
+    pub fn it_should_be_refused_with(self, message: &str) {
+        match self.parsed {
+            Ok(_) => panic!("expected the refusal {message:?}, but the table parsed"),
+            Err(error) => assert_eq!(error.to_string(), message),
+        }
+    }
+
+    pub fn it_should_have_the_canonical_name(self, name: &str) -> Self {
+        let canonical_name = self
+            .table_args()
+            .canonical_name
+            .as_ref()
+            .map(syn::LitStr::value);
+
+        assert_eq!(canonical_name.as_deref(), Some(name));
+
+        self
+    }
+
+    pub fn it_should_have_no_canonical_name(self) -> Self {
+        let canonical_name = self
+            .table_args()
+            .canonical_name
+            .as_ref()
+            .map(syn::LitStr::value);
+
+        assert_eq!(canonical_name, None);
+
+        self
+    }
+
+    pub fn its_index(&self, accessor: &str) -> ItsIndex<'_> {
+        let index = self
+            .table_args()
+            .indices
+            .iter()
+            .find(|index| index.accessor == accessor)
+            .unwrap_or_else(|| panic!("expected an index with the accessor `{accessor}`"));
+
+        ItsIndex { index }
+    }
+
+    fn table_args(&self) -> &TableArgs {
+        match &self.parsed {
+            Ok((table_args, _)) => table_args,
+            Err(error) => panic!("expected the table to parse, but it was refused with {error:?}"),
+        }
+    }
+}
+
+/// One index of a parsed table, found by its accessor.
+pub struct ItsIndex<'a> {
+    index: &'a IndexArg,
+}
+
+impl ItsIndex<'_> {
+    pub fn should_have_the_canonical_name(&self, name: &str) -> &Self {
+        let canonical_name = self.index.canonical_name.as_ref().map(syn::LitStr::value);
+
+        assert_eq!(canonical_name.as_deref(), Some(name));
+
+        self
+    }
+
+    pub fn should_have_no_canonical_name(&self) -> &Self {
+        let canonical_name = self.index.canonical_name.as_ref().map(syn::LitStr::value);
+
+        assert_eq!(canonical_name, None);
+
+        self
+    }
+}

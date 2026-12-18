@@ -11,13 +11,21 @@ use syn::parse::Parse;
 use syn::parse::Parser as _;
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
-use syn::{Ident, Path, Token};
+use syn::{Ident, LitStr, Path, Token};
 
 pub struct TableArgs {
     pub access: Option<TableAccess>,
+
     pub scheduled: Option<ScheduledArg>,
+
     pub accessor: Ident,
+
+    /// The table's canonical name, from `name = "..."`, which SpacetimeDB stores where the
+    /// `accessor` only names the Rust items.
+    pub canonical_name: Option<LitStr>,
+
     pub indices: Vec<IndexArg>,
+
     pub event: Option<()>,
 }
 
@@ -34,17 +42,26 @@ pub struct ScheduledArg {
 
 pub struct IndexArg {
     pub accessor: Ident,
+
+    /// The index's canonical name, from `name = "..."` in `index(...)`, which SpacetimeDB stores
+    /// where the `accessor` only names the Rust items. `None` for an inline `#[index(...)]`, and
+    /// for the index that a `#[unique]` or `#[primary_key]` without an index creates.
+    pub canonical_name: Option<LitStr>,
+
     pub is_unique: bool,
+
     pub kind: IndexType,
 }
 
 impl IndexArg {
-    fn new(accessor: Ident, kind: IndexType) -> Self {
+    fn new(accessor: Ident, kind: IndexType, canonical_name: Option<LitStr>) -> Self {
         // We don't know if its unique yet.
         // We'll discover this once we have collected constraints.
         let is_unique = false;
+
         Self {
             accessor,
+            canonical_name,
             is_unique,
             kind,
         }
@@ -60,54 +77,113 @@ pub enum IndexType {
 impl TableArgs {
     pub fn parse(input: TokenStream, item: &syn::DeriveInput) -> syn::Result<Self> {
         let mut access = None;
+
         let mut scheduled = None;
+
         let mut accessor = None;
+
+        let mut canonical_name: Option<LitStr> = None;
+
         let mut indices = Vec::new();
+
         let mut event = None;
 
         syn::meta::parser(|meta| {
             match_meta!(match meta {
                 sym::public => {
                     check_duplicate_msg(&access, &meta, "already specified access level")?;
+
                     access = Some(TableAccess::Public(meta.path.span()));
                 }
                 sym::private => {
                     check_duplicate_msg(&access, &meta, "already specified access level")?;
+
                     access = Some(TableAccess::Private(meta.path.span()));
                 }
-                sym::name => {}
+                sym::name => {
+                    check_duplicate(&canonical_name, &meta)?;
+
+                    let value = meta.value()?;
+
+                    // SpacetimeDB 2.* took `name =` from 1.*, where it named the accessor, for the
+                    // canonical name, which is a string literal, so an identifier there likely
+                    // comes from 1.*. The hint depends on whether an `accessor` came first.
+                    if let Ok(sym) = value.fork().parse::<Ident>() {
+                        return Err(if accessor.is_some() {
+                            meta.error(format_args!(
+                                "Expected a string literal for `name`, but found an identifier.\n\
+                                 \n\
+                                 To overwrite the canonical name of the table, replace `name = {sym}` with `name = \"{sym}\"`."
+                            ))
+                        } else {
+                            meta.error(format_args!(
+                                "Expected a string literal for `name`, but found an identifier. Did you mean to specify an `accessor`?\n\
+                                 \n\
+                                 If you're migrating from SpacetimeDB 1.*, replace `name = {sym}` with `accessor = {sym}`."
+                            ))
+                        });
+                    }
+
+                    canonical_name = Some(value.parse()?);
+                }
                 sym::accessor => {
                     check_duplicate(&accessor, &meta)?;
+
                     let value = meta.value()?;
+
                     accessor = Some(value.parse()?);
                 }
                 sym::index => indices.push(IndexArg::parse_meta(meta)?),
                 sym::scheduled => {
                     check_duplicate(&scheduled, &meta)?;
+
                     scheduled = Some(ScheduledArg::parse_meta(meta)?);
                 }
                 sym::event => {
                     check_duplicate(&event, &meta)?;
+
                     event = Some(());
                 }
             });
+
             Ok(())
         })
         .parse2(input)?;
-        let accessor: Ident = accessor.ok_or_else(|| {
-            let table = RenameRule::SnakeCase.apply_to_field(item.ident.to_string());
-            syn::Error::new(
-                Span::call_site(),
-                format_args!(
-                    "must specify table accessor, e.g. `#[spacetimedb::table(accessor = {table})]"
-                ),
-            )
+
+        let accessor: Ident = accessor.ok_or_else(|| match &canonical_name {
+            // A partial migration from SpacetimeDB 1.* may keep `name =`, with its value quoted,
+            // where it meant `accessor =`.
+            Some(canonical_name) => {
+                let name = canonical_name.value();
+
+                syn::Error::new_spanned(
+                    canonical_name,
+                    format_args!(
+                        "Expected an `accessor` in table definition, but got only a `name`.\n\
+                         Did you mean to specify `accessor` instead?\n\
+                         `accessor` is required, but `name` is optional.\n\
+                         \n\
+                         If you're migrating from SpacetimeDB 1.*, replace `name = {name:?}` with `accessor = {name}`"
+                    ),
+                )
+            }
+            None => {
+                let table = RenameRule::SnakeCase.apply_to_variant(item.ident.to_string());
+
+                syn::Error::new(
+                    Span::call_site(),
+                    format_args!(
+                        "must specify table accessor, e.g. `#[spacetimedb::table(accessor = {table})]"
+                    ),
+                )
+            }
         })?;
 
         Ok(TableArgs {
             access,
             scheduled,
             accessor,
+            canonical_name,
             indices,
             event,
         })
@@ -156,37 +232,54 @@ impl ScheduledArg {
 impl IndexArg {
     fn parse_meta(meta: ParseNestedMeta) -> syn::Result<Self> {
         let mut accessor = None;
+
+        let mut canonical_name = None;
+
         let mut algo = None;
 
         meta.parse_nested_meta(|meta| {
             match_meta!(match meta {
-                sym::name => {}
                 sym::accessor => {
                     check_duplicate(&accessor, &meta)?;
+
                     accessor = Some(meta.value()?.parse()?);
+                }
+                sym::name => {
+                    check_duplicate(&canonical_name, &meta)?;
+
+                    canonical_name = Some(meta.value()?.parse()?);
                 }
                 sym::btree => {
                     check_duplicate_msg(&algo, &meta, "index algorithm specified twice")?;
+
                     algo = Some(Self::parse_btree(meta)?);
                 }
                 sym::hash => {
                     check_duplicate_msg(&algo, &meta, "index algorithm specified twice")?;
+
                     algo = Some(Self::parse_hash(meta)?);
                 }
                 sym::direct => {
                     check_duplicate_msg(&algo, &meta, "index algorithm specified twice")?;
+
                     algo = Some(Self::parse_direct(meta)?);
                 }
             });
+
             Ok(())
         })?;
+
         let accessor = accessor
-            .ok_or_else(|| meta.error("missing index accessor, e.g. accessor = my_index"))?;
+            .ok_or_else(|| meta.error("missing index accessor, e.g. `accessor = my_index`"))?;
+
         let kind = algo.ok_or_else(|| {
-            meta.error("missing index algorithm, e.g., `btree(columns = [col1, col2])`, `hash(columns = [col1, col2])` or `direct(column = col1)`")
+            meta.error(
+                "missing index algorithm, e.g., `btree(columns = [col1, col2])`, \
+                 `hash(columns = [col1, col2])`, or `direct(column = col1)`",
+            )
         })?;
 
-        Ok(IndexArg::new(accessor, kind))
+        Ok(IndexArg::new(accessor, kind, canonical_name))
     }
 
     fn parse_columns(meta: &ParseNestedMeta) -> syn::Result<Option<Vec<Ident>>> {
@@ -279,7 +372,7 @@ impl IndexArg {
             )
         })?;
         let accessor = field.clone();
-        Ok(IndexArg::new(accessor, kind))
+        Ok(IndexArg::new(accessor, kind, None))
     }
 }
 
@@ -401,6 +494,7 @@ impl<'a> ColumnArgs<'a> {
             let columns = vec![accessor.clone()];
             table.indices.push(IndexArg {
                 accessor,
+                canonical_name: None,
                 is_unique: true,
                 kind: IndexType::BTree { columns },
             })
