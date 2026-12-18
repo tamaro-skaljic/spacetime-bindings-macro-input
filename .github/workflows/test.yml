@@ -23,6 +23,12 @@ jobs:
         with:
           toolchain: stable
           target: wasm32-unknown-unknown
+          # Warnings stay warnings: by default, this action sets RUSTFLAGS to "-D warnings", which makes them fail the job.
+          rustflags: ""
+
+      - name: Run tests
+        run: |
+          cargo test -p spacetime-bindings-macro-input
 
       - name: Install SpacetimeDB CLI
         run: |
@@ -80,11 +86,23 @@ jobs:
 
           cd example
 
-          echo "Waiting for SpacetimeDB to be started using a 2s sleep for now."
-          sleep 2
+          echo "Waiting until SpacetimeDB answers..."
+          for attempt in $(seq 1 60); do
+            if spacetime server ping local > /dev/null 2>&1; then
+              echo "SpacetimeDB answered after $attempt attempt(s)."
+              break
+            fi
+
+            if [ "$attempt" -eq 60 ]; then
+              echo "SpacetimeDB didn't answer within 60 seconds."
+              exit 1
+            fi
+
+            sleep 1
+          done
 
           echo "Building and publishing a module using SpacetimeDB..."
-          spacetime publish --server local test --yes || echo "Publish failed"
+          spacetime publish --server local test --yes
 
           echo "Showing logs..."
           spacetime logs --server local test --yes || echo "Logs failed"
@@ -98,4 +116,4 @@ jobs:
 
       - name: Run clippy
         run: |
-          cargo clippy --all-targets --all-features || echo "Clippy warnings"
+          cargo clippy --workspace --all-targets --all-features

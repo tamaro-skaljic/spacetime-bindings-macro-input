@@ -19,6 +19,7 @@ symbol!(accessor);
 symbol!(at);
 symbol!(auto_inc);
 symbol!(btree);
+symbol!(cache_policy);
 symbol!(column);
 symbol!(columns);
 symbol!(crate_, crate);
@@ -28,12 +29,18 @@ symbol!(event);
 symbol!(hash);
 symbol!(index);
 symbol!(name);
+symbol!(no_requirement);
+symbol!(outbox);
+symbol!(param);
 symbol!(primary_key);
 symbol!(private);
 symbol!(public);
 symbol!(repr);
+symbol!(required_in_memory);
+symbol!(required_on_disk);
 symbol!(sats);
 symbol!(scheduled);
+symbol!(target);
 symbol!(unique);
 
 impl PartialEq<Symbol> for syn::Ident {
