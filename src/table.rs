@@ -27,11 +27,48 @@ pub struct TableArgs {
     pub indices: Vec<IndexArg>,
 
     pub event: Option<()>,
+
+    /// Where SpacetimeDB's tiered storage keeps the table, from `cache_policy = ...`.
+    pub cache_policy: Option<TableCachePolicy>,
 }
 
 pub enum TableAccess {
     Public(Span),
     Private(Span),
+}
+
+/// Where SpacetimeDB's tiered storage keeps a table, from `cache_policy = ...`, as the variants
+/// of `spacetimedb::table::TableCachePolicy` name it, each with the span of its identifier.
+pub enum TableCachePolicy {
+    /// `cache_policy = required_in_memory`
+    RequiredInMemory(Span),
+
+    /// `cache_policy = required_on_disk`
+    RequiredOnDisk(Span),
+
+    /// `cache_policy = no_requirement`
+    NoRequirement(Span),
+}
+
+impl TryFrom<Ident> for TableCachePolicy {
+    type Error = syn::Error;
+
+    fn try_from(value: Ident) -> syn::Result<Self> {
+        let span = value.span();
+
+        if value == sym::required_in_memory {
+            Ok(Self::RequiredInMemory(span))
+        } else if value == sym::required_on_disk {
+            Ok(Self::RequiredOnDisk(span))
+        } else if value == sym::no_requirement {
+            Ok(Self::NoRequirement(span))
+        } else {
+            Err(syn::Error::new_spanned(
+                value,
+                "expected required_in_memory, required_on_disk, or no_requirement",
+            ))
+        }
+    }
 }
 
 pub struct ScheduledArg {
@@ -115,6 +152,8 @@ impl TableArgs {
 
         let mut event = None;
 
+        let mut cache_policy = None;
+
         syn::meta::parser(|meta| {
             match_meta!(match meta {
                 sym::public => {
@@ -171,6 +210,13 @@ impl TableArgs {
 
                     event = Some(());
                 }
+                sym::cache_policy => {
+                    check_duplicate(&cache_policy, &meta)?;
+
+                    let value: Ident = meta.value()?.parse()?;
+
+                    cache_policy = Some(TableCachePolicy::try_from(value)?);
+                }
             });
 
             Ok(())
@@ -213,6 +259,7 @@ impl TableArgs {
             canonical_name,
             indices,
             event,
+            cache_policy,
         })
     }
 }

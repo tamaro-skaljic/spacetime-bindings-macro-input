@@ -3,7 +3,7 @@
 //! `given_the_struct(thing()).when_declared_as_table(quote!(...)).it_should_be_refused_with(...)`.
 
 use proc_macro2::TokenStream;
-use spacetime_bindings_macro_input::table::{ColumnArgs, IndexArg, TableArgs};
+use spacetime_bindings_macro_input::table::{ColumnArgs, IndexArg, TableArgs, TableCachePolicy};
 
 /// The struct that most examples declare their table on: a primary key, a unique column, and two
 /// columns without a constraint.
@@ -86,6 +86,30 @@ impl Declaration {
         self
     }
 
+    pub fn it_should_require_the_table_in_memory(self) -> Self {
+        assert_eq!(self.cache_policy(), Some("RequiredInMemory"));
+
+        self
+    }
+
+    pub fn it_should_require_the_table_on_disk(self) -> Self {
+        assert_eq!(self.cache_policy(), Some("RequiredOnDisk"));
+
+        self
+    }
+
+    pub fn it_should_have_no_cache_requirement(self) -> Self {
+        assert_eq!(self.cache_policy(), Some("NoRequirement"));
+
+        self
+    }
+
+    pub fn it_should_have_no_cache_policy(self) -> Self {
+        assert_eq!(self.cache_policy(), None);
+
+        self
+    }
+
     pub fn its_index(&self, accessor: &str) -> ItsIndex<'_> {
         let index = self
             .table_args()
@@ -95,6 +119,18 @@ impl Declaration {
             .unwrap_or_else(|| panic!("expected an index with the accessor `{accessor}`"));
 
         ItsIndex { index }
+    }
+
+    /// The name of the cache policy's variant, since its span can't be compared.
+    fn cache_policy(&self) -> Option<&'static str> {
+        self.table_args()
+            .cache_policy
+            .as_ref()
+            .map(|cache_policy| match cache_policy {
+                TableCachePolicy::RequiredInMemory(_) => "RequiredInMemory",
+                TableCachePolicy::RequiredOnDisk(_) => "RequiredOnDisk",
+                TableCachePolicy::NoRequirement(_) => "NoRequirement",
+            })
     }
 
     fn table_args(&self) -> &TableArgs {
